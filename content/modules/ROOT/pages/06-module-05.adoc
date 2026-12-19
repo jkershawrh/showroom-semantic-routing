@@ -1,0 +1,59 @@
+= Module 5: Policy, failure, and honesty
+
+In this module you change the routing policy without touching code or
+clients, watch the router fail *open* when its classifier disappears, and
+read the lab's claim registry — the part most demos omit.
+
+== Step 1: Re-point a label
+
+The whole policy is one ConfigMap. Send MEDIUM to a different backend model
+by editing `router.config` in the chart values and re-running `helm upgrade`,
+or edit the ConfigMap directly for this exercise:
+
+[source,bash,role="execute",subs="attributes+"]
+----
+oc get configmap semantic-router-config -o yaml | \
+  sed 's/MEDIUM:/MEDIUM:/' | oc apply -f -   # inspect it first: oc get cm semantic-router-config -o yaml
+----
+
+Roll the deployment to pick it up, then re-run the MEDIUM prompt from Module
+2: the same client request now lands on a different backend. No client
+changed. No code changed.
+
+== Step 2: Kill the classifier — the router must not fail
+
+The routing hint is never worth failing a request over. If you configured
+`ROUTER_CLASSIFIER=http` against a classifier service, scale it to zero and
+send a prose prompt:
+
+[source,bash,role="execute",subs="attributes+"]
+----
+# with a http-classifier setup:
+oc scale deploy/classify-shim --replicas=0
+curl -s -D- http://semantic-router.{project_name}.svc:8080/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"x","max_tokens":16,"messages":[{"role":"user","content":"What is the capital of Portugal?"}]}' | head -5
+oc scale deploy/classify-shim --replicas=1
+----
+
+The request still answers — from the *default* route, with
+`X-Router-Label: UNKNOWN`. Degradation is visible in the header and in
+`semantic_router_requests_total{label="UNKNOWN",…}`, never a client error.
+
+== Step 3: Read what this lab does not claim
+
+Open the quickstart's
+https://github.com/jkershawrh/semantic-routing-quickstart/blob/main/tests/claim_registry.yaml[claim registry].
+Two things are deliberately marked *unverified*:
+
+* the built-in heuristic classifier's accuracy — it exists so the lab runs
+  with zero dependencies, and its numbers must never be quoted;
+* nothing else. Routing overhead *is* measured (~40 ms median), the http
+  classifier mode *is* validated against a real classifier, and every
+"verified" claim names the file that proves it.
+
+== Key takeaway
+
+*A pattern you can audit beats a demo you must trust.* Every claim in this
+lab traces to a recorded measurement — including the negative results that
+made four of the nine labels structural in the first place.

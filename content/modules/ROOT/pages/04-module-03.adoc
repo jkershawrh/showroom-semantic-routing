@@ -1,0 +1,74 @@
+= Module 3: The structural gates
+
+In this module you see the four labels that are decided *before* — or instead
+of — any classifier, and learn why each one had to be structural. These rules
+were not guessed: each one replaces a semantic approach that was *measured*
+failing.
+
+== Step 1: CODE — structure, not vocabulary
+
+[source,bash,role="execute",subs="attributes+"]
+----
+curl -s -D- http://semantic-router.{project_name}.svc:8080/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"x","max_tokens":24,
+       "messages":[{"role":"user","content":"Refactor this SELECT id FROM users WHERE active = 1 query."}]}' | grep -i x-router
+----
+
+Now the trap case — an anchored word list would match "fix", but the rule
+requires a *code artefact* in the same clause:
+
+[source,bash,role="execute",subs="attributes+"]
+----
+curl -s -D- http://semantic-router.{project_name}.svc:8080/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"x","max_tokens":24,
+       "messages":[{"role":"user","content":"Fix the summary so it is under 100 words."}]}' | grep -i x-router
+----
+
+The first routes `CODE`; the second stays with the classifier. That
+distinction is pinned by a 19-case corpus in the quickstart's unit tests,
+because a learned code taxonomy once scored *"summarize this document"* as
+CODE with a 0.030 margin — unusable.
+
+== Step 2: VISION — what a text classifier cannot see
+
+Send an image part (a small red PNG as a data URL) with a text question:
+
+[source,bash,role="execute",subs="attributes+"]
+----
+curl -s -D- http://semantic-router.{project_name}.svc:8080/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"x","max_tokens":16,"messages":[{"role":"user","content":[
+    {"type":"text","text":"What color is this image? One word."},
+    {"type":"image_url","image_url":{"url":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAAATUlEQVR4nO3PQQkAMAzAwCqpfymTNRF7HINABFzm7H7dcEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBY9dJuMgeSsv6agAAAAASUVORK5CYII="}}]}]}' | grep -i x-router
+----
+
+If your backend set includes a multimodal model, it answers; if not, the
+router still stamps `X-Router-Label: VISION` — the *decision* is structural
+and needs no classifier, no matter which backends exist. VISION beats
+everything, including an empty text body: an image request may carry an
+image and no words at all.
+
+== Step 3: LONG — length is a context-window question, not a complexity one
+
+Generate a SIMPLE-shaped prompt past the ~3,500-token estimate:
+
+[source,bash,role="execute",subs="attributes+"]
+----
+P="Please summarize. $(python3 -c "print('a'*4500)")"
+curl -s -D- http://semantic-router.{project_name}.svc:8080/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d "{\"model\":\"x\",\"max_tokens\":16,\"messages\":[{\"role\":\"user\",\"content\":\"$P\"}]}" | grep -i x-router
+----
+
+The label escalates to `LONG`. Crucially, a *COMPLEX* prompt of the same size
+does **not** escalate — length never overrides a complexity label, it only
+disqualifies backends whose context window cannot hold the prompt.
+
+== Key takeaway
+
+*Some decisions must not be learned.* An image part is a fact about the
+request's structure; code shape is matched by what only code carries; length
+is arithmetic. The classifier is reserved for the question it actually
+answers well: how hard is this text?

@@ -1,0 +1,70 @@
+= Module 1: Deploy the semantic router
+
+In this module you deploy the router with a MaaS model backend. The router
+container and the Helm chart come from the quickstart; the backend URL and
+credential arrive from your MaaS provisioning, and never enter any file.
+
+== Step 1: Create the project
+
+[source,bash,role="execute",subs="attributes+"]
+----
+oc new-project {project_name}
+----
+
+== Step 2: Store the backend credential in a Secret
+
+Use the `MAAS_API_KEY` value supplied by your instructor (in a real
+deployment this comes from your own provisioning — never through chat or a
+committed file):
+
+[source,bash,role="execute"]
+----
+read -rs KEY && oc create secret generic semantic-router-backends \
+  --from-literal=MAAS_API_KEY="$KEY" && unset KEY
+oc set env secret/semantic-router-backends \
+  SIMPLE_BASE_URL="$MAAS_API_URL" \
+  GENERAL_BASE_URL="$MAAS_API_URL"
+----
+
+[NOTE]
+====
+The Secret carries both the credential and the backend URLs. The router's
+policy file (`routes.yaml`) names only *environment variables* — no URL and
+no key is ever committed to source control, which a publication test in the
+quickstart enforces.
+====
+
+== Step 3: Deploy with Helm
+
+[source,bash,role="execute",subs="attributes+"]
+----
+helm upgrade --install semantic-router ./chart \
+  --set image.repository=image-registry.openshift-image-registry.svc:5000/{project_name}/semantic-router \
+  --set router.classifier=heuristic \
+  -f showroom-values.yaml
+----
+
+Wait for the rollout:
+
+[source,bash,role="execute",subs="attributes+"]
+----
+oc rollout status deploy/semantic-router
+----
+
+== Step 4: Verify the router is alive
+
+[source,bash,role="execute",subs="attributes+"]
+----
+curl -s http://semantic-router.{project_name}.svc:8080/healthz | jq .
+----
+
+`status: ok` means the process loaded its policy and can reach its
+classifier. It does *not* mean the backend is reachable — readiness reports
+process health, not routing health. You prove routing in the next module.
+
+== Key takeaway
+
+*The router is policy-as-config.* One Secret carries the backend endpoints
+and credential; one ConfigMap carries the label→model map; the image is
+backend-neutral. Swapping the model behind any label touches neither clients
+nor code.

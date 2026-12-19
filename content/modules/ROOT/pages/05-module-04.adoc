@@ -1,0 +1,51 @@
+= Module 4: Track tokens and metrics
+
+The router sits in the request path, so it is the one place that sees every
+request *and* the `usage` object each backend returns. It counts what flows
+through it and exports it in Prometheus format.
+
+== Step 1: Read the live counters
+
+[source,bash,role="execute",subs="attributes+"]
+----
+curl -s http://semantic-router.{project_name}.svc:8080/metrics
+----
+
+You will see:
+
+....
+semantic_router_requests_total{label="SIMPLE",model="..."} 3
+semantic_router_tokens_prompt_total 58
+semantic_router_tokens_completion_total 32
+semantic_router_errors_total 0
+semantic_router_request_duration_seconds_sum 1.36
+semantic_router_request_duration_seconds_count 2
+....
+
+== Step 2: Make traffic and watch it move
+
+Send one SIMPLE and one COMPLEX prompt (from Module 2), then re-read
+`/metrics`. The per-label counters move independently, and the token totals
+reflect the real `usage` numbers the backends reported — this is billing-grade
+data captured at the seam, before it reaches any dashboard.
+
+== Step 3: Query it from the platform (if user-workload monitoring is enabled)
+
+The chart ships a PodMonitor. If your cluster has user-workload monitoring,
+the series is already in Prometheus:
+
+[source,bash,role="execute",subs="attributes+"]
+----
+oc label namespace {project_name} openshift.io/user-monitoring=true --overwrite
+----
+
+Then in the OpenShift console, query
+`semantic_router_requests_total` in the user-workload PromQL view.
+
+== Key takeaway
+
+*Observability is a property of the seam.* Because the router proxies every
+request, it can attribute tokens to labels and models with zero cooperation
+from clients — and the same counters that power dashboards power the
+benchmark rubric: the quickstart's measured overhead baseline (~40 ms median,
+classifier working) came from exactly this instrumentation.

@@ -1,0 +1,58 @@
+= Route every request to the model it deserves
+
+Welcome to the semantic routing hands-on lab.
+
+One OpenAI-compatible endpoint in front of many model backends, where the
+*content of each request* — not the client — picks the model that answers.
+Trivial questions stop paying for a flagship model, code goes to a coder,
+images go to a multimodal model, and huge prompts stop dying on small context
+windows.
+
+== What you will learn
+
+In this lab you will:
+
+* Deploy the semantic router on Red Hat OpenShift with a MaaS model behind it
+* Prove that the request content, not the client, selects the backend
+* See which routing decisions are *structural* — decided without any
+  classifier, and why a classifier was measured to be the wrong tool for them
+* Track tokens and request metrics per routing label
+* Change the routing policy without touching any client
+
+== Prerequisites
+
+* A provisioned Red Hat OpenShift cluster (via demo.redhat.com)
+* A web browser
+* Terminal access (provided in the right panel)
+
+== Time estimate
+
+This lab takes approximately 45–60 minutes to complete.
+
+== How it works
+
+```
+client ──POST /v1/chat/completions──▶ semantic-router ──▶ the backend that label calls for
+                                          │
+                                          ├─ image part?            ──▶ VISION
+                                          ├─ code structure?        ──▶ CODE
+                                          ├─ ~3.5k / ~7k tokens?    ──▶ LONG / XLONG
+                                          └─ otherwise, classified: ──▶ SIMPLE / MEDIUM / COMPLEX / REASONING
+```
+
+The response carries `X-Router-Label` and `X-Router-Model`, so every routing
+decision is observable. The `model` field the client sends is advisory only —
+the router overwrites it.
+
+Four of the nine labels are decided *without any classifier*, because the
+pattern's authors measured the classifier failing at them in ways tuning
+cannot fix: a text classifier cannot see an image part (VISION); a learned
+code taxonomy mislabeled "summarize this document" as CODE (CODE); and length
+does not make a prompt complex, it only disqualifies small context windows
+(LONG/XLONG).
+
+This lab is the showroom form of the
+https://github.com/jkershawrh/semantic-routing-quickstart[semantic-routing quickstart],
+whose claims are backed by a recorded evidence trail: a measured
+routing-overhead baseline (~40 ms median with the classifier working) and a
+live nine-tier validation against a real model fleet.

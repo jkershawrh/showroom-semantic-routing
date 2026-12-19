@@ -1,0 +1,42 @@
+= Conclusion
+
+You built and exercised content-based routing for OpenAI-compatible
+backends. What you proved:
+
+. *The content decides.* Clients sent nonsense model names; the label and the
+  response's `X-Router-Model` named the backend that actually answered.
+. *Four of nine labels are structural.* VISION (an image part), CODE (code
+  structure, not vocabulary), LONG/XLONG (context-window arithmetic) — each
+  replaces a semantic approach that was measured failing.
+. *The seam is observable.* Tokens, per-label request counts, and routing
+  latency are counted at the router and exported in Prometheus format.
+. *Policy is config.* Re-pointing a label touched one ConfigMap and zero
+  clients; a dead classifier degrades to the default route instead of
+  failing requests.
+
+== What this does not claim
+
+* The heuristic classifier is a placeholder; its accuracy is unmeasured and
+  must not be quoted. Production semantics come from a measured classifier
+  via `ROUTER_CLASSIFIER=http`.
+* Routing overhead is ~40 ms median against a real classifier — measured on
+  one cluster with a recorded method, not asserted to be negligible.
+* A code request phrased as pure prose routes as chat. Name the coder
+  explicitly when that matters.
+
+== Where the evidence lives
+
+* https://github.com/jkershawrh/semantic-routing-quickstart[The quickstart] —
+  source, tests, claim registry, and benchmark rubric.
+* The routing-overhead baseline and the live llm-d-sc validation are in its
+  `docs/evidence/` directory.
+* The original seven-model, nine-label lab with its full measurement trail is
+  the source pattern this generalizes.
+
+== Next steps
+
+* Point the router at your own model fleet — any OpenAI-compatible endpoint
+  works per label.
+* Add a measured classifier behind `ROUTER_CLASSIFIER_URL`.
+* Use the per-label token counters to answer the question this pattern
+  exists for: *what is each kind of request actually costing you?*

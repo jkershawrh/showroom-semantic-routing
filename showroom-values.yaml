@@ -1,0 +1,47 @@
+# Showroom deploy values: two MaaS backends (small + general), heuristic classifier.
+# MAAS_API_URL / MAAS_API_KEY are supplied by provisioning into the Secret
+# semantic-router-backends (Module 1, step 2); this file names env vars only.
+
+backendSecret: semantic-router-backends
+
+router:
+  classifier: heuristic
+  classifierUrl: ""
+  config: |
+    default:
+      model: qwen3-14b-maas
+      base_url_env: GENERAL_BASE_URL
+      api_key_env: MAAS_API_KEY
+    labels:
+      SIMPLE:
+        model: qwen25-3b-maas
+        base_url_env: SMALL_BASE_URL
+        api_key_env: MAAS_API_KEY
+      MEDIUM:
+        model: qwen3-14b-maas
+        base_url_env: GENERAL_BASE_URL
+        api_key_env: MAAS_API_KEY
+      COMPLEX:
+        model: qwen3-14b-maas
+        base_url_env: GENERAL_BASE_URL
+        api_key_env: MAAS_API_KEY
+      REASONING:
+        model: qwen3-14b-maas
+        base_url_env: GENERAL_BASE_URL
+        api_key_env: MAAS_API_KEY
+      CODE:
+        model: qwen3-14b-maas
+        base_url_env: GENERAL_BASE_URL
+        api_key_env: MAAS_API_KEY
+      VISION:
+        model: qwen3-14b-maas
+        base_url_env: GENERAL_BASE_URL
+        api_key_env: MAAS_API_KEY
+      LONG:
+        model: qwen3-14b-maas
+        base_url_env: GENERAL_BASE_URL
+        api_key_env: MAAS_API_KEY
+      XLONG:
+        model: qwen3-14b-maas
+        base_url_env: GENERAL_BASE_URL
+        api_key_env: MAAS_API_KEY

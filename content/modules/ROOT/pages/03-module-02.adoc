@@ -1,0 +1,50 @@
+= Module 2: Prove the content decides
+
+In this module you send the same request shape with deliberately wrong model
+names and watch the router override them. If a real model answers, the router
+decided — that is the whole proof.
+
+== Step 1: Send a trivial prompt with a nonsense model name
+
+[source,bash,role="execute",subs="attributes+"]
+----
+curl -s -D- http://semantic-router.{project_name}.svc:8080/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"client-sent-name","max_tokens":16,
+       "messages":[{"role":"user","content":"What is the capital of Portugal?"}]}' | head -20
+----
+
+Look at three things:
+
+* the request `model` was `client-sent-name` — not a real model;
+* the response headers `X-Router-Label: SIMPLE` and `X-Router-Model: <your backend model>`;
+* the response body's `"model"` names the backend that actually answered.
+
+== Step 2: Ask something that deserves a bigger model
+
+[source,bash,role="execute",subs="attributes+"]
+----
+curl -s -D- http://semantic-router.{project_name}.svc:8080/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"still-not-choosing","max_tokens":64,
+       "messages":[{"role":"user","content":"Design a microservices architecture for an online store with inventory, orders and payments."}]}' | head -20
+----
+
+The label is now `COMPLEX` and a different backend may answer. You changed
+nothing but the words of the prompt — the routing followed the content.
+
+== Step 3: Watch the labels in the router log
+
+[source,bash,role="execute",subs="attributes+"]
+----
+oc logs deploy/semantic-router --tail=5
+----
+
+Each request logs one line: `routed label=… model=… rule=… ptok=… ctok=… t=…`.
+
+== Key takeaway
+
+*The client contract is one URL and zero model knowledge.* `PRAXIS`-style
+clients send a normal chat completion; the label decides the backend; the
+response headers make the decision auditable. Backend substitution is a
+config change, not a client release.
